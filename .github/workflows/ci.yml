@@ -1,0 +1,63 @@
+name: Hardened zlib CI (GCC + Clang ASan/UBSan)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  gcc-official-test-suite:
+    name: GCC -O2 -Wall + example, infcover, minigzip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure, build and run official zlib test suite
+        run: |
+          ./configure
+          make -j$(nproc)
+          make test
+
+      - name: Compile core sources with strict -Wall check & run infcover
+        run: |
+          CORE="adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c"
+          gcc -O2 -Wall -I. $CORE test/example.c -o example_ci
+          ./example_ci
+          gcc -O2 -Wall -I. $CORE test/infcover.c -o infcover_ci
+          ./infcover_ci
+
+  clang-asan-ubsan:
+    name: Clang ASan + UBSan (example, infcover, minigzip)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile & run zlib suite under Clang ASan + UBSan
+        run: |
+          CORE="adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c"
+          clang -O2 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/example.c -o example_san
+          ./example_san
+          clang -O2 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/infcover.c -o infcover_san
+          ./infcover_san
+          clang -O2 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/minigzip.c -o minigzip_san
+          printf "decodeiq hardened zlib verification\n" | ./minigzip_san | ./minigzip_san -d
+
+  compliance-artifacts:
+    name: Validate SARIF 2.1.0 & CycloneDX 1.5 SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify SARIF & SBOM JSON schema
+        run: |
+          python3 -c '
+          import json
+          sarif = json.load(open("security/zlib.sarif.json"))
+          assert sarif["version"] == "2.1.0"
+          assert len(sarif["runs"][0]["results"]) > 0
+          sbom = json.load(open("security/zlib.sbom.json"))
+          assert sbom["bomFormat"] == "CycloneDX"
+          assert sbom["specVersion"] == "1.5"
+          print("SARIF 2.1.0 & CycloneDX 1.5 SBOM verified:", len(sarif["runs"][0]["results"]), "findings")
+          '
