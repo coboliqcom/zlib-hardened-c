@@ -36,11 +36,11 @@ jobs:
       - name: Compile & run zlib suite under Clang ASan + UBSan
         run: |
           CORE="adler32.c compress.c crc32.c deflate.c gzclose.c gzlib.c gzread.c gzwrite.c infback.c inffast.c inflate.c inftrees.c trees.c uncompr.c zutil.c"
-          clang -O2 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/example.c -o example_san
+          clang -O2 -g -Wall -DZ_HAVE_UNISTD_H -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/example.c -o example_san
           ./example_san
-          clang -O2 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/infcover.c -o infcover_san
+          clang -O2 -g -Wall -DZ_HAVE_UNISTD_H -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/infcover.c -o infcover_san
           ./infcover_san
-          clang -O2 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/minigzip.c -o minigzip_san
+          clang -O2 -g -Wall -DZ_HAVE_UNISTD_H -fsanitize=address,undefined -fno-sanitize-recover=all -I. $CORE test/minigzip.c -o minigzip_san
           printf "decodeiq hardened zlib verification\n" | ./minigzip_san | ./minigzip_san -d
 
   compliance-artifacts:
